@@ -107,7 +107,22 @@ ul.rules li { margin: 0.45em 0; }
 .hint-line { text-align: center; color: #b9b3e6; margin-top: 2px; }
 
 .board { margin: 14px auto 6px; max-width: 420px; }
+.board-caption { text-align: center; color: #c9c4f5; font-weight: 600; margin: 10px 0 2px; }
 .tiles { display: flex; gap: 6px; justify-content: center; margin: 6px 0; }
+/* The row the player is typing in: unmistakable, with a teal frame. */
+.tiles-active { background: #221e47; border: 1px solid #2dd4bf; border-radius: 12px; padding: 5px 4px; }
+/* Rows for tries not reached yet: dimmed and dashed, clearly not for typing. */
+.tiles-future { opacity: 0.45; }
+.tiles-future .tile { border-style: dashed; }
+.legend { text-align: center; color: #b9b3e6; font-size: 0.9rem; margin: 4px 0 0; }
+.tip { color: #b9b3e6; font-size: 0.95rem; }
+.recap { text-align: left; margin: 8px auto 4px; max-width: 420px; font-size: 0.95rem; }
+.recap h2 { text-align: center; }
+.recap ol { line-height: 1.7; padding-left: 1.4em; margin: 0.4em 0; }
+.recap li { margin: 0.35em 0; }
+.recap-hints { text-align: center; color: #b9b3e6; }
+.recap-ok { color: #22c55e; font-weight: 800; }
+.recap-miss { color: #f59e0b; font-weight: 800; }
 .tile {
   width: 42px; height: 46px;
   display: flex; align-items: center; justify-content: center;

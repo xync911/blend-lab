@@ -33,13 +33,17 @@ export function pointsFor(attempt, hintsUsed) {
   return Math.max(5, base - HINT_COST * hintsUsed);
 }
 
-// One readable line of feedback after a wrong guess.
-export function feedbackLine(correct, present) {
-  if (correct === 0 && present === 0) return 'No letters match — try a fresh angle.';
+// One readable line of feedback after a wrong guess: what the colours told
+// the player, how many tries are left, and what to do next.
+export function feedbackLine(correct, present, triesLeft) {
+  const left = `${triesLeft} ${triesLeft === 1 ? 'try' : 'tries'} left`;
+  if (correct === 0 && present === 0) {
+    return `No letters match — try a fresh angle. ${left}.`;
+  }
   const parts = [];
   if (correct > 0) parts.push(`${correct} in the right place`);
   if (present > 0) parts.push(`${present} in the blend, wrong place`);
-  return `${parts.join(' · ')}.`;
+  return `${parts.join(' · ')}. ${left} — keep the green letters, move the amber ones.`;
 }
 
 // Title for the end screen, by final score out of 800.

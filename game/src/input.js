@@ -23,6 +23,7 @@ function handleAction(action, target, game, rerender, seed) {
       game.roundIndex = 0;
       game.score = 0;
       game.solvedCount = 0;
+      game.results = [];
       startRound(game);
       break;
     case 'again':
@@ -32,6 +33,7 @@ function handleAction(action, target, game, rerender, seed) {
       game.roundIndex = 0;
       game.score = 0;
       game.solvedCount = 0;
+      game.results = [];
       startRound(game);
       break;
     }

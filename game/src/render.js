@@ -5,22 +5,23 @@ import { ratingFor } from './blend.js';
 
 const KEY_ROWS = ['qwertyuiop', 'asdfghjkl', 'zxcvbnm'];
 
-function tileRow(word, marks, locked, isCurrent) {
+function tileRow(word, marks, locked, isCurrent, rowClass = '') {
   const tiles = word
     .split('')
     .map((ch, i) => {
+      const shown = ch && ch !== ' ' ? ch.toUpperCase() : '';
       const cls = [
         'tile',
         marks ? `tile-${marks[i]}` : '',
         locked && locked[i] ? 'tile-locked' : '',
-        isCurrent && !ch ? 'tile-empty' : '',
+        isCurrent && !shown ? 'tile-empty' : '',
       ]
         .join(' ')
         .trim();
-      return `<span class="${cls}">${ch ? ch.toUpperCase() : ''}</span>`;
+      return `<span class="${cls}">${shown}</span>`;
     })
     .join('');
-  return `<div class="tiles" role="row">${tiles}</div>`;
+  return `<div class="tiles${rowClass ? ` ${rowClass}` : ''}" role="row">${tiles}</div>`;
 }
 
 function keyboardHtml(statuses) {
@@ -65,7 +66,7 @@ function howtoHtml(game) {
         <span class="swatch swatch-present"></span> in the blend, wrong place ·
         <span class="swatch swatch-absent"></span> not in the blend.</li>
       <li>The <strong>first letter is given</strong>, and the tiles show the blend's length.</li>
-      <li>Stuck? <strong>Hint</strong> reveals another letter for 10 points, twice a round.</li>
+      <li>Stuck? <strong>Hint</strong> reveals another letter and costs 10 points right away, twice a round.</li>
       <li>Solving fast pays more: 100 points on the first try, less with every try after.</li>
     </ul>
     <h2>Controls</h2>
@@ -84,15 +85,24 @@ function playHtml(game) {
   const rows = round.guesses
     .map((g) => tileRow(g.word, g.marks, null, false))
     .join('');
-  const current = round.done ? '' : tileRow(round.slots.map((s) => s ?? '').join(''), null, round.locked, true);
+  // The active row always shows the full blend length: empty slots are blank
+  // boxes, so the player can see exactly where each letter goes.
+  const current = round.done
+    ? ''
+    : tileRow(round.slots.map((s) => s ?? ' ').join(''), null, round.locked, true, 'tiles-active');
+  // Future rows are dimmed placeholders, clearly not the row to type in.
   const empties = Array.from({ length: MAX_ATTEMPTS - round.guesses.length - (round.done ? 0 : 1) }, () =>
-    tileRow(' '.repeat(blend.blend.length), null, null, false),
+    tileRow(' '.repeat(blend.blend.length), null, null, false, 'tiles-future'),
   ).join('');
   const hintLabel = round.hintsUsed > 0 ? `Hint (${2 - round.hintsUsed} left)` : 'Hint (−10 pts)';
+  const caption = round.done
+    ? ''
+    : `<p class="board-caption">Try ${round.guesses.length + 1} of ${MAX_ATTEMPTS} — fill all ${blend.blend.length} boxes, then press Enter.</p>`;
   const panel = round.done
     ? `<div class="round-panel">
         <h2>${round.solved ? 'Solved!' : 'Out of tries'}</h2>
         <p>${round.solved ? `The blend was <strong>${blend.blend.toUpperCase()}</strong> — +${round.points} points.` : `The blend was <strong>${blend.blend.toUpperCase()}</strong> — ${blend.a} + ${blend.b}.`}</p>
+        ${round.solved ? '' : `<p class="tip">Tip: a blend keeps a piece of each parent — the head of one word and the tail of the other. Look for where ${blend.a.toUpperCase()} and ${blend.b.toUpperCase()} overlap.</p>`}
         <button type="button" class="btn btn-primary" data-action="next">${game.roundIndex + 1 >= ROUNDS_PER_GAME ? 'See my results' : 'Next blend'}</button>
       </div>`
     : '';
@@ -111,7 +121,9 @@ function playHtml(game) {
       <span class="question">?</span>
     </div>
     <p class="hint-line">The blend has ${blend.blend.length} letters and starts with “${blend.blend[0].toUpperCase()}”.</p>
+    ${caption}
     <div class="board" aria-label="Guesses">${rows}${current}${empties}</div>
+    <p class="legend"><span class="swatch swatch-correct"></span> right place · <span class="swatch swatch-present"></span> in the blend · <span class="swatch swatch-absent"></span> not in the blend</p>
     <p class="message" aria-live="polite">${game.message}</p>
     ${keyboardHtml(keyStatuses(game))}
     <div class="actions">
@@ -124,6 +136,19 @@ function playHtml(game) {
 }
 
 function endHtml(game) {
+  const recap = (game.results || [])
+    .map((r) => {
+      const mark = r.solved ? '✓' : '✗';
+      const outcome = r.solved ? `+${r.points} pts` : 'not solved';
+      return `<li><span class="${r.solved ? 'recap-ok' : 'recap-miss'}">${mark}</span> <strong>${r.blend.toUpperCase()}</strong> — ${r.a} + ${r.b} · ${outcome}</li>`;
+    })
+    .join('');
+  // The round points above add up to the total only once the hints are
+  // accounted for, so say so when any hint was used.
+  const hintsTotal = (game.results || []).reduce((s, r) => s + (r.hints || 0), 0);
+  const hintsLine = hintsTotal > 0
+    ? `<p class="recap-hints">Hints used: ${hintsTotal} (−${hintsTotal * 10} pts)</p>`
+    : '';
   return `
   <section class="panel end">
     <p class="lab-mark" aria-hidden="true"><span class="flask"></span></p>
@@ -133,6 +158,11 @@ function endHtml(game) {
       <div class="result"><span class="result-num">${game.score}</span><span class="result-label">points of 800</span></div>
       <div class="result"><span class="result-num">${game.solvedCount}/${ROUNDS_PER_GAME}</span><span class="result-label">blends solved</span></div>
     </div>
+    <div class="recap">
+      <h2>Your blends</h2>
+      <ol>${recap}</ol>
+      ${hintsLine}
+    </div>
     <p>Every blend in this game was a real portmanteau — two words fused into
     one. Play again for a fresh set of eight.</p>
     <button type="button" class="btn btn-primary" data-action="again">Play again</button>
@@ -140,8 +170,17 @@ function endHtml(game) {
   </section>`;
 }
 
+// Changing screens always starts at the top of the page: otherwise a player
+// who scrolled down to reach a button lands mid-page on the next screen and
+// sees only a wall of empty boxes.
+let lastScreen = null;
+
 export function render(game, root) {
   if (game.screen === 'howto') root.innerHTML = howtoHtml(game);
   else if (game.screen === 'play') root.innerHTML = playHtml(game);
   else root.innerHTML = endHtml(game);
+  if (game.screen !== lastScreen) {
+    lastScreen = game.screen;
+    if (typeof window !== 'undefined' && window.scrollTo) window.scrollTo(0, 0);
+  }
 }

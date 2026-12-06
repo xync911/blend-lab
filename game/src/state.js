@@ -17,6 +17,7 @@ export function createGame(blends) {
     returnTo: 'play', // where the How to Play button returns to
     round: null,
     message: '',
+    results: [], // one entry per finished round: { blend, a, b, solved, points, attempts }
   };
 }
 
@@ -90,9 +91,20 @@ export function submitGuess(game) {
     round.done = true;
     round.solved = true;
     const attempt = round.guesses.length;
-    round.points = pointsFor(attempt, round.hintsUsed);
+    // Hints were already paid when they were used, so the solve pays the
+    // plain per-attempt points.
+    round.points = pointsFor(attempt, 0);
     game.score += round.points;
     game.solvedCount++;
+    game.results.push({
+      blend: round.blend.blend,
+      a: round.blend.a,
+      b: round.blend.b,
+      solved: true,
+      points: round.points,
+      hints: round.hintsUsed,
+      attempts: attempt,
+    });
     game.message = `Solved in ${attempt} ${attempt === 1 ? 'try' : 'tries'} — +${round.points} points.`;
     return { ok: true, solved: true, marks, points: round.points };
   }
@@ -100,17 +112,27 @@ export function submitGuess(game) {
     round.done = true;
     round.solved = false;
     round.points = 0;
+    game.results.push({
+      blend: round.blend.blend,
+      a: round.blend.a,
+      b: round.blend.b,
+      solved: false,
+      points: 0,
+      hints: round.hintsUsed,
+      attempts: round.guesses.length,
+    });
     game.message = `Out of tries — the blend was ${round.blend.blend.toUpperCase()}.`;
     return { ok: true, solved: false, marks };
   }
   // Next attempt: keep the locked (given or hinted) letters, clear the rest.
   round.slots = round.slots.map((s, i) => (round.locked[i] ? s : null));
-  game.message = feedbackLine(correct, present);
+  game.message = feedbackLine(correct, present, MAX_ATTEMPTS - round.guesses.length);
   return { ok: true, solved: false, marks };
 }
 
 // Reveals the next unrevealed letter of the blend. Each hint costs
-// HINT_COST points off the round's eventual score, up to two hints a round.
+// HINT_COST points, taken from the score the moment the hint is used, so the
+// player sees the cost immediately; up to two hints a round.
 export function useHint(game) {
   const round = game.round;
   if (!round || round.done) return { ok: false, message: 'No round is running.' };
@@ -122,7 +144,8 @@ export function useHint(game) {
   round.slots[i] = round.blend.blend[i];
   round.locked[i] = true;
   round.hintsUsed++;
-  game.message = `Hint: position ${i + 1} is "${round.blend.blend[i].toUpperCase()}". Each hint costs ${HINT_COST} points.`;
+  game.score -= HINT_COST;
+  game.message = `Hint: position ${i + 1} is "${round.blend.blend[i].toUpperCase()}". −${HINT_COST} points — score is now ${game.score}.`;
   return { ok: true, letter: round.blend.blend[i], position: i };
 }
 
